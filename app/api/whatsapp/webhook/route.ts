@@ -125,7 +125,6 @@ async function discoverAvailableGeminiModels(): Promise<string[]> {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .map((m: any) => m.name.replace(/^models\//, ''));
 
-    // Prioritize flash models first
     return models.sort((a: string, b: string) => {
       const aFlash = a.includes('flash') ? 0 : 1;
       const bFlash = b.includes('flash') ? 0 : 1;
@@ -227,7 +226,6 @@ async function analyzeHazardWithGemini(
     if (attempt.error) errors.push(attempt.error);
   }
 
-  // Auto-discover available models for this API key if primary list fails
   const discovered = await discoverAvailableGeminiModels();
   for (const model of discovered) {
     if (primaryModels.includes(model)) continue;
@@ -262,7 +260,7 @@ export async function POST(req: NextRequest) {
     const msgId = message.id || `wa_${Date.now()}`;
     const msgType = message.type;
 
-    // 1. حالة استلام صورة: نحجز السجل في قاعدة البيانات فورًا لمنع السباق مع رسالة الموقع
+    // 1. حالة استلام صورة: نحجز السجل في قاعدة البيانات فورًا مع توثيق الموافقة القانونية
     if (msgType === 'image' && message.image?.id) {
       const caption = message.image.caption || '';
 
@@ -275,6 +273,9 @@ export async function POST(req: NextRequest) {
           raw_payload: body,
           media_status: 'processing',
           status: 'جديد',
+          consent_accepted: true,
+          consent_accepted_at: new Date().toISOString(),
+          policy_version: 'v1.0-2026',
         })
         .select('id')
         .single();
@@ -384,15 +385,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: 'location_processed' }, { status: 200 });
     }
 
-    // 3. حالة استلام رسالة نصية
+    // 3. حالة استلام رسالة نصية (الرسالة الترحيبية وإشعار الموافقة القانونية)
     if (msgType === 'text') {
       await sendWhatsAppReply(
         sender,
         `أهلاً بك في منصة *Salka (سالكة)* 🛣️\n` +
           `للإبلاغ عن أي خطر في الطريق أو المرافق:\n` +
-          `1️⃣ التقط وأرسل **صورة المشكلة**.\n` +
-          `2️⃣ أرسل **الموقع الجغرافي (Location)**.\n\n` +
-          `أو يمكنك الإبلاغ مباشرة عبر موقعنا:\nhttps://salka-app-seven.vercel.app`
+          `1️⃣ التقط وأرسل *صورة المشكلة*.\n` +
+          `2️⃣ أرسل *الموقع الجغرافي (Location)*.\n\n` +
+          `⚖️ *إشعار الموافقة والخصوصية:*\n` +
+          `بإرسال البلاغ فإنك توافق على جمع واستخدام بياناتك وصور وموقع البلاغ لمعالجته وفقاً لسياسة الخصوصية وشروط الاستخدام:\n` +
+          `• سياسة الخصوصية: https://salka-app-seven.vercel.app/privacy\n` +
+          `• شروط الاستخدام: https://salka-app-seven.vercel.app/terms\n\n` +
+          `© 2026 Salka All Rights Reserved`
       );
     }
 
