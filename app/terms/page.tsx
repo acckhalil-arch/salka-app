@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { LEGAL_CONFIG } from '../../lib/legalConfig';
 
 export default function TermsOfUsePage() {
   const [lang, setLang] = useState<'ar' | 'en'>('ar');
@@ -24,7 +25,9 @@ export default function TermsOfUsePage() {
         {lang === 'ar' ? (
           <>
             <h1 style={styles.title}>شروط الاستخدام — منصة سالكة (Salka)</h1>
-            <p style={styles.meta}>تاريخ السريان: 2026 | الإصدار: v1.0</p>
+            <p style={styles.meta}>
+              تاريخ السريان: {LEGAL_CONFIG.effectiveDateAr} | الإصدار: {LEGAL_CONFIG.policyVersion}
+            </p>
 
             <section style={styles.section}>
               <h2 style={styles.h2}>1. طبيعة الخدمة وتعريف المنصة</h2>
@@ -51,14 +54,16 @@ export default function TermsOfUsePage() {
             <section style={styles.section}>
               <h2 style={styles.h2}>4. حقوق الملكية الفكرية</h2>
               <p style={styles.p}>
-                جميع البرمجيات، الأكواد المصدرية، التصاميم، واجهات الاستخدام، الشعارات، قواعد البيانات، ونماذج العمل الخاصة بمنصة سالكة هي ملكية حصرية لأصحاب المنصة ومحمية بموجب قوانين حماية الملكية الفكرية.
+                جميع البرمجيات، الأكواد المصدرية، التصاميم، واجهات الاستخدام، الشعارات، قواعد البيانات، والوثائق الفنية الخاصة بمنصة سالكة هي ملكية حصرية لأصحاب المنصة ومحمية بموجب <strong>قانون حماية حقوق الملكية الفكرية المصري رقم 82 لسنة 2002</strong> والاتفاقيات الدولية ذات الصلة.
               </p>
             </section>
           </>
         ) : (
           <>
             <h1 style={styles.title}>Terms of Use — Salka Platform</h1>
-            <p style={styles.meta}>Effective Date: 2026 | Version: v1.0</p>
+            <p style={styles.meta}>
+              Effective Date: {LEGAL_CONFIG.effectiveDateEn} | Version: {LEGAL_CONFIG.policyVersion}
+            </p>
 
             <section style={styles.section}>
               <h2 style={styles.h2}>1. Service Definition</h2>
@@ -83,16 +88,17 @@ export default function TermsOfUsePage() {
             </section>
 
             <section style={styles.section}>
-              <h2 style={styles.h2}>4. Intellectual Property</h2>
+              <h2 style={styles.h2}>4. Intellectual Property Rights</h2>
               <p style={styles.p}>
-                All source code, UI/UX designs, logos, databases, and documentation are the exclusive intellectual property of Salka.
+                All source code, UI/UX designs, logos, databases, and technical documentation are the exclusive intellectual property of Salka and are protected under the <strong>Egyptian Intellectual Property Rights Protection Law No. 82 of 2002</strong> and applicable international treaties.
               </p>
             </section>
           </>
         )}
 
         <footer style={styles.footer}>
-          © 2026 Salka All Rights Reserved | جميع الحقوق محفوظة لمنصة سالكة
+          <div>© 2026 Salka All Rights Reserved</div>
+          <div>جميع الحقوق محفوظة لمنصة سالكة</div>
         </footer>
       </main>
     </div>
@@ -106,10 +112,10 @@ const styles: Record<string, React.CSSProperties> = {
   langBtn: { backgroundColor: '#0284c7', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '13px' },
   container: { maxWidth: '860px', margin: '0 auto', padding: '32px 20px' },
   title: { fontSize: '26px', fontWeight: 800, marginBottom: '8px', color: '#38bdf8' },
-  meta: { fontSize: '13px', color: '#94a3b8', marginBottom: '28px' },
+  meta: { fontSize: '13px', color: '#94a3b8', marginBottom: '28px', lineHeight: 1.6 },
   section: { backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '12px', padding: '20px', marginBottom: '18px' },
   h2: { fontSize: '18px', fontWeight: 700, marginTop: 0, marginBottom: '10px', color: '#f8fafc' },
   p: { fontSize: '14px', lineHeight: 1.7, color: '#cbd5e1', margin: 0 },
   list: { fontSize: '14px', lineHeight: 1.8, color: '#cbd5e1', paddingInlineStart: '20px', margin: 0 },
-  footer: { textAlign: 'center', marginTop: '32px', paddingTop: '16px', borderTop: '1px solid #334155', fontSize: '13px', color: '#94a3b8' },
+  footer: { textAlign: 'center', marginTop: '32px', paddingTop: '16px', borderTop: '1px solid #334155', fontSize: '13px', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '4px' },
 };
