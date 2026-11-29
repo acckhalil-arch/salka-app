@@ -13,6 +13,64 @@ interface SubmissionResult {
   aiAnalyzed: boolean;
 }
 
+// ضغط الصورة تلقائياً في المتصفح لتجنب تجاوز حد 4.5MB في Vercel عند التصوير بكاميرا الهاتف
+async function compressImageFile(file: File, maxDimension = 1280, quality = 0.8): Promise<File> {
+  if (!file.type.startsWith('image/')) return file;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      let { width, height } = img;
+
+      if (width > maxDimension || height > maxDimension) {
+        if (width > height) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        } else {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const compressed = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), {
+            type: 'image/jpeg',
+            lastModified: Date.now(),
+          });
+          resolve(compressed.size < file.size ? compressed : file);
+        },
+        'image/jpeg',
+        quality
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 export default function CitizenPortalPage() {
   const [category, setCategory] = useState('حفرة في الطريق');
   const [description, setDescription] = useState('');
@@ -30,18 +88,23 @@ export default function CitizenPortalPage() {
     'مرحباً سالكة، أريد الإبلاغ عن خطر في الطريق'
   )}`;
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    setImageFile(file);
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    } else {
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0] || null;
+    setErrorMsg(null);
+    if (!rawFile) {
+      setImageFile(null);
       setImagePreview(null);
+      return;
     }
+
+    const optimizedFile = await compressImageFile(rawFile);
+    setImageFile(optimizedFile);
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImagePreview(reader.result as string);
+    };
+    reader.readAsDataURL(optimizedFile);
   };
 
   const handleGetLocation = () => {
@@ -106,23 +169,31 @@ export default function CitizenPortalPage() {
         body: formData,
       });
 
-      const data = await res.json();
+      let data: Record<string, unknown> = {};
+      try {
+        data = await res.json();
+      } catch {
+        setErrorMsg(`استجابة غير متوقعة من الخادم (كود ${res.status}).`);
+        return;
+      }
+
       if (!res.ok) {
-        setErrorMsg(data.error || 'حدث خطأ أثناء إرسال البلاغ.');
+        setErrorMsg(String(data.error || `حدث خطأ أثناء إرسال البلاغ (${res.status}).`));
       } else {
         setTicketResult({
-          id: data.id,
-          category: data.category,
-          severity: data.severity,
-          description: data.description,
+          id: Number(data.id),
+          category: String(data.category || category),
+          severity: String(data.severity || 'متوسطة'),
+          description: String(data.description || ''),
           aiAnalyzed: Boolean(data.aiAnalyzed),
         });
         setDescription('');
         setImageFile(null);
         setImagePreview(null);
       }
-    } catch {
-      setErrorMsg('تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.');
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : '';
+      setErrorMsg(`تعذر الاتصال بالخادم، يرجى التأكد من الإنترنت والمحاولة مرة أخرى. ${detail}`);
     } finally {
       setSubmitting(false);
     }
