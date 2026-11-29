@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 
 // مصفوفة QR مولدة محلياً (Zero external network calls)
 function generateQrMatrix(text: string): boolean[][] {
-  const bytes = new TextEncoder().encode(text);
+  const bytes = Array.from(new TextEncoder().encode(text));
   // Version 6-L (41x41 modules, capacity up to 134 bytes - fits wa.me URL cleanly)
   const size = 41;
   const grid: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
@@ -71,7 +71,9 @@ function generateQrMatrix(text: string): boolean[][] {
 
   pushBits(0b0100, 4);
   pushBits(bytes.length, 8);
-  for (const b of bytes) pushBits(b, 8);
+  for (let i = 0; i < bytes.length; i++) {
+    pushBits(bytes[i], 8);
+  }
   pushBits(0, 4);
   while (bits.length % 8 !== 0) bits.push(0);
 
@@ -89,8 +91,8 @@ function generateQrMatrix(text: string): boolean[][] {
   }
 
   // Reed-Solomon GF(256) ECC (2 blocks of 68 data + 18 ECC for V6-L)
-  const gfExp = new Uint8Array(512);
-  const gfLog = new Uint8Array(256);
+  const gfExp = new Array<number>(512).fill(0);
+  const gfLog = new Array<number>(256).fill(0);
   let x = 1;
   for (let i = 0; i < 255; i++) {
     gfExp[i] = x;
@@ -105,7 +107,7 @@ function generateQrMatrix(text: string): boolean[][] {
   // Generator polynomial of degree 18
   let gen = [1];
   for (let i = 0; i < 18; i++) {
-    const next = new Array(gen.length + 1).fill(0);
+    const next = new Array<number>(gen.length + 1).fill(0);
     for (let j = 0; j < gen.length; j++) {
       next[j] ^= gen[j];
       next[j + 1] ^= gfMul(gen[j], gfExp[i]);
@@ -114,7 +116,7 @@ function generateQrMatrix(text: string): boolean[][] {
   }
 
   const computeEcc = (block: number[]) => {
-    const res = [...block, ...new Array(18).fill(0)];
+    const res = [...block, ...new Array<number>(18).fill(0)];
     for (let i = 0; i < block.length; i++) {
       const coef = res[i];
       if (coef !== 0) {
@@ -140,7 +142,8 @@ function generateQrMatrix(text: string): boolean[][] {
   }
 
   const allBits: number[] = [];
-  for (const cw of finalCodewords) {
+  for (let cIdx = 0; cIdx < finalCodewords.length; cIdx++) {
+    const cw = finalCodewords[cIdx];
     for (let i = 7; i >= 0; i--) allBits.push((cw >> i) & 1);
   }
   while (allBits.length < 1383) allBits.push(0);
