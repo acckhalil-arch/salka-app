@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { LEGAL_CONFIG } from '../../lib/legalConfig';
 
 export default function PrivacyPolicyPage() {
   const [lang, setLang] = useState<'ar' | 'en'>('ar');
@@ -24,19 +25,28 @@ export default function PrivacyPolicyPage() {
         {lang === 'ar' ? (
           <>
             <h1 style={styles.title}>سياسة الخصوصية — منصة سالكة (Salka)</h1>
-            <p style={styles.meta}>تاريخ السريان: 2026 | الإصدار: v1.0 | متوافق مع قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020</p>
+            <p style={styles.meta}>
+              تاريخ السريان: {LEGAL_CONFIG.effectiveDateAr} | الإصدار: {LEGAL_CONFIG.policyVersion} | متوافق مع قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020
+            </p>
 
             <section style={styles.section}>
-              <h2 style={styles.h2}>1. تعريف المتحكم بالبيانات</h2>
+              <h2 style={styles.h2}>1. تعريف المتحكم بالبيانات وبيانات التواصل</h2>
               <p style={styles.p}>
-                <strong>منصة سالكة (Salka Smart Hazard Reporting Platform)</strong> هي منصة رقمية ذكية لاستقبال وتصنيف بلاغات مخاطر الطرق والمرافق العامة. للتواصل مع مسؤول حماية البيانات أو الاستفسار عن بياناتك، يرجى مراسلتنا عبر القنوات الرسمية الموضحة بالموقع أو رقم واتساب الرسمي للمنصة.
+                <strong>الجهة المسؤولة (المتحكم بالبيانات):</strong> {LEGAL_CONFIG.controllerNameAr}، ومقرها الرئيسي مدينة {LEGAL_CONFIG.cityAr}.
+              </p>
+              <p style={{ ...styles.p, marginTop: '10px' }}>
+                <strong>مسؤول حماية البيانات والتواصل الرسمي:</strong> لأي استفسارات تتعلق بالخصوصية أو لطلب ممارسة حقوقك القانونية (الاطلاع، التصحيح، الحذف، أو سحب الموافقة)، يرجى التواصل مباشرة عبر البريد الإلكتروني الرسمي:{' '}
+                <a href={`mailto:${LEGAL_CONFIG.contactEmail}`} style={styles.emailLink}>
+                  {LEGAL_CONFIG.contactEmail}
+                </a>{' '}
+                أو عبر رقم واتساب الرسمي للمنصة ({LEGAL_CONFIG.whatsappNumber}).
               </p>
             </section>
 
             <section style={styles.section}>
               <h2 style={styles.h2}>2. البيانات الشخصية التي نجمعها</h2>
               <ul style={styles.list}>
-                <li><strong>بيانات التواصل:</strong> رقم الهاتف (عند الإبلاغ عبر واتساب أو إدخاله اختيارياً عبر الويب).</li>
+                <li><strong>بيانات التواصل:</strong> رقم الهاتف (عند الإبلاغ عبر واتساب أو إدخاله اختيارياً عبر بوابة الويب).</li>
                 <li><strong>البيانات الجغرافية:</strong> إحداثيات الموقع الجغرافي (GPS) واسم المنطقة المرتبطة بالبلاغ.</li>
                 <li><strong>محتوى البلاغ:</strong> الصور الفوتوغرافية للمخاطر والوصف النصي المرفق.</li>
                 <li><strong>البيانات التقنية:</strong> نوع الجهاز، المتصفح، وسجلات التشغيل والأمان (System Logs).</li>
@@ -58,7 +68,7 @@ export default function PrivacyPolicyPage() {
               <p style={styles.p}>تلتزم سالكة بعدم بيع بياناتك مطلقاً، وتقتصر المشاركة على الجهات اللازمة لتشغيل الخدمة فقط:</p>
               <ul style={styles.list}>
                 <li><strong>الجهات الحكومية والتنفيذية المختصة:</strong> لإحالة البلاغات ومتابعة أعمال الصيانة.</li>
-                <li><strong>مزودو البنية التحتية السحابية:</strong> لاستضافة قواعد البيانات وتخزين الصور بأمان (Vercel & Supabase).</li>
+                <li><strong>مزودو البنية التحتية السحابية:</strong> لاستضافة قواعد البيانات وتخزين الصور بأمان (Supabase & Vercel).</li>
                 <li><strong>منصة واتساب (Meta Cloud API):</strong> لإرسال واستقبال رسائل البلاغات.</li>
                 <li><strong>مزودو خدمات الذكاء الاصطناعي (Google Gemini):</strong> لتحليل صور المخاطر آلياً دون استخدامها لأغراض تسويقية.</li>
               </ul>
@@ -91,25 +101,38 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section style={styles.section}>
-              <h2 style={styles.h2}>6. حقوق المستخدم</h2>
-              <p style={styles.p}>وفقاً لقانون حماية البيانات الشخصية المصري، يحق لك:</p>
+              <h2 style={styles.h2}>6. حقوق المستخدم وكيفية ممارستها</h2>
+              <p style={styles.p}>وفقاً لقانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020، يحق لك:</p>
               <ul style={styles.list}>
                 <li>الاطلاع على بياناتك الشخصية المسجلة لدينا والحصول على نسخة منها.</li>
                 <li>طلب تصحيح أو تحديث أي بيانات غير دقيقة.</li>
                 <li>طلب حذف بياناتك الشخصية متى انتفى الغرض التشغيلي منها.</li>
-                <li>الاعتراض على المعالجة أو سحب موافقتك في أي وقت.</li>
+                <li>الاعتراض على المعالجة أو سحب موافقتك في أي وقت عبر مراسلة{' '}
+                  <a href={`mailto:${LEGAL_CONFIG.contactEmail}`} style={styles.emailLink}>
+                    {LEGAL_CONFIG.contactEmail}
+                  </a>.
+                </li>
               </ul>
             </section>
           </>
         ) : (
           <>
             <h1 style={styles.title}>Privacy Policy — Salka Platform</h1>
-            <p style={styles.meta}>Effective Date: 2026 | Version: v1.0 | Compliant with Egyptian Personal Data Protection Law No. 151 of 2020</p>
+            <p style={styles.meta}>
+              Effective Date: {LEGAL_CONFIG.effectiveDateEn} | Version: {LEGAL_CONFIG.policyVersion} | Compliant with Egyptian Personal Data Protection Law No. 151 of 2020
+            </p>
 
             <section style={styles.section}>
-              <h2 style={styles.h2}>1. Data Controller</h2>
+              <h2 style={styles.h2}>1. Data Controller & Official Contact Details</h2>
               <p style={styles.p}>
-                <strong>Salka Smart Hazard Reporting Platform</strong> operates as a digital civic operations platform for receiving and classifying road and public utility hazard reports.
+                <strong>Data Controller:</strong> {LEGAL_CONFIG.controllerNameEn}, headquartered in {LEGAL_CONFIG.cityEn}.
+              </p>
+              <p style={{ ...styles.p, marginTop: '10px' }}>
+                <strong>Data Protection Contact:</strong> For any privacy inquiries or to exercise your legal rights (access, rectification, erasure, or withdrawal of consent), please contact us directly via our official email:{' '}
+                <a href={`mailto:${LEGAL_CONFIG.contactEmail}`} style={styles.emailLink}>
+                  {LEGAL_CONFIG.contactEmail}
+                </a>{' '}
+                or via our official WhatsApp channel ({LEGAL_CONFIG.whatsappNumber}).
               </p>
             </section>
 
@@ -135,6 +158,7 @@ export default function PrivacyPolicyPage() {
 
             <section style={styles.section}>
               <h2 style={styles.h2}>4. Data Sharing & Processors</h2>
+              <p style={styles.p}>Salka never sells your personal data. Data sharing is strictly limited to essential operational processors:</p>
               <ul style={styles.list}>
                 <li><strong>Competent Municipal & Government Authorities:</strong> For field dispatch and physical remediation.</li>
                 <li><strong>Cloud Infrastructure Providers (Supabase & Vercel):</strong> For encrypted database and media hosting.</li>
@@ -170,16 +194,25 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section style={styles.section}>
-              <h2 style={styles.h2}>6. Your Rights</h2>
-              <p style={styles.p}>
-                You retain the right to access, rectify, erase, object to processing, or withdraw your consent regarding your personal data at any time.
-              </p>
+              <h2 style={styles.h2}>6. Your Rights & How to Exercise Them</h2>
+              <p style={styles.p}>Under Egyptian Personal Data Protection Law No. 151 of 2020, you retain the right to:</p>
+              <ul style={styles.list}>
+                <li>Access and obtain a copy of your personal data held by Salka.</li>
+                <li>Request rectification or updating of inaccurate data.</li>
+                <li>Request erasure of your personal data when no longer operationally required.</li>
+                <li>Object to processing or withdraw your consent at any time by emailing{' '}
+                  <a href={`mailto:${LEGAL_CONFIG.contactEmail}`} style={styles.emailLink}>
+                    {LEGAL_CONFIG.contactEmail}
+                  </a>.
+                </li>
+              </ul>
             </section>
           </>
         )}
 
         <footer style={styles.footer}>
-          © 2026 Salka All Rights Reserved | جميع الحقوق محفوظة لمنصة سالكة
+          <div>© 2026 Salka All Rights Reserved</div>
+          <div>جميع الحقوق محفوظة لمنصة سالكة</div>
         </footer>
       </main>
     </div>
@@ -193,13 +226,14 @@ const styles: Record<string, React.CSSProperties> = {
   langBtn: { backgroundColor: '#0284c7', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '13px' },
   container: { maxWidth: '860px', margin: '0 auto', padding: '32px 20px' },
   title: { fontSize: '26px', fontWeight: 800, marginBottom: '8px', color: '#34d399' },
-  meta: { fontSize: '13px', color: '#94a3b8', marginBottom: '28px' },
+  meta: { fontSize: '13px', color: '#94a3b8', marginBottom: '28px', lineHeight: 1.6 },
   section: { backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '12px', padding: '20px', marginBottom: '18px' },
   h2: { fontSize: '18px', fontWeight: 700, marginTop: 0, marginBottom: '10px', color: '#f8fafc' },
   p: { fontSize: '14px', lineHeight: 1.7, color: '#cbd5e1', margin: 0 },
   list: { fontSize: '14px', lineHeight: 1.8, color: '#cbd5e1', paddingInlineStart: '20px', margin: 0 },
+  emailLink: { color: '#38bdf8', textDecoration: 'underline', fontWeight: 600 },
   table: { width: '100%', borderCollapse: 'collapse', marginTop: '8px', fontSize: '14px' },
   th: { textAlign: 'inherit', padding: '10px', backgroundColor: '#0f172a', border: '1px solid #334155', color: '#34d399' },
   td: { padding: '10px', border: '1px solid #334155', color: '#cbd5e1' },
-  footer: { textAlign: 'center', marginTop: '32px', paddingTop: '16px', borderTop: '1px solid #334155', fontSize: '13px', color: '#94a3b8' },
+  footer: { textAlign: 'center', marginTop: '32px', paddingTop: '16px', borderTop: '1px solid #334155', fontSize: '13px', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '4px' },
 };
