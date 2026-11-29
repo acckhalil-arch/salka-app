@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { LEGAL_CONFIG } from '../../../../lib/legalConfig';
@@ -41,37 +40,64 @@ export async function GET(req: NextRequest) {
   return new NextResponse('Forbidden', { status: 403 });
 }
 
-async function sendWhatsAppReply(to: string, text: string) {
-  if (!ACCESS_TOKEN || !PHONE_NUMBER_ID || !to) return;
-
-  const isNumericPhone = /^\d+$/.test(to);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const payload: Record<string, any> = {
-    messaging_product: 'whatsapp',
-    to,
-    type: 'text',
-    text: { body: text },
-  };
-
-  if (!isNumericPhone) {
-    payload.recipient_type = 'individual';
+async function sendWhatsAppReply(
+  primaryTo: string,
+  text: string,
+  fallbackBsuid?: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!ACCESS_TOKEN || !PHONE_NUMBER_ID) {
+    return { ok: false, error: 'Missing WhatsApp credentials' };
   }
 
-  try {
-    await fetch(
-      `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${ACCESS_TOKEN}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
+  const targets = [primaryTo, fallbackBsuid].filter(
+    (v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx
+  );
+
+  let lastError = 'No valid recipient';
+
+  for (const target of targets) {
+    const isNumericPhone = /^\d+$/.test(target);
+    const apiVersion = isNumericPhone ? 'v21.0' : 'v22.0';
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const payload: Record<string, any> = {
+      messaging_product: 'whatsapp',
+      to: target,
+      type: 'text',
+      text: { body: text },
+    };
+
+    if (!isNumericPhone) {
+      payload.recipient_type = 'individual';
+    }
+
+    try {
+      const res = await fetch(
+        `https://graph.facebook.com/${apiVersion}/${PHONE_NUMBER_ID}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${ACCESS_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (res.ok) {
+        return { ok: true };
       }
-    );
-  } catch (err) {
-    console.error('Failed to send WhatsApp reply:', err);
+
+      const errBody = await res.text();
+      lastError = `Meta API (${apiVersion} -> ${target}): ${errBody.slice(0, 200)}`;
+      console.error('WhatsApp send failed:', lastError);
+    } catch (err) {
+      lastError = `Fetch exception (${target}): ${err instanceof Error ? err.message : 'Unknown'}`;
+      console.error('Failed to send WhatsApp reply:', lastError);
+    }
   }
+
+  return { ok: false, error: lastError };
 }
 
 async function downloadWhatsAppMedia(
@@ -252,12 +278,12 @@ export async function POST(req: NextRequest) {
     }
 
     const contact = value?.contacts?.[0];
-    const sender =
-      message.from ||
-      message.from_user_id ||
-      contact?.wa_id ||
-      contact?.user_id ||
-      'unknown';
+
+    // الأولوية لرقم الهاتف الرقمي (message.from أو contact.wa_id) قبل معرف BSUID الخاص بـ iPhone
+    const numericSender = message.from || contact?.wa_id || '';
+    const bsuidSender = message.from_user_id || contact?.user_id || '';
+    const sender = numericSender || bsuidSender || 'unknown';
+    const senderKeys = [numericSender, bsuidSender].filter(Boolean);
 
     const msgId = message.id || `wa_${Date.now()}`;
     const msgType = message.type;
@@ -288,7 +314,8 @@ export async function POST(req: NextRequest) {
       if (!media) {
         await sendWhatsAppReply(
           sender,
-          '⚠️ تعذر تحميل الصورة، يرجى إعادة إرسالها مرة أخرى.'
+          '⚠️ تعذر تحميل الصورة، يرجى إعادة إرسالها مرة أخرى.',
+          bsuidSender
         );
         return NextResponse.json({ status: 'media_failed' }, { status: 200 });
       }
@@ -333,7 +360,7 @@ export async function POST(req: NextRequest) {
         const hasLocationAlready =
           updatedRow?.latitude !== null && updatedRow?.latitude !== undefined;
 
-        await sendWhatsAppReply(
+        const replyRes = await sendWhatsAppReply(
           sender,
           `✅ تم استلام الصورة وتحليلها بنجاح #${reportId}\n` +
             `🔍 *التصنيف:* ${category}\n` +
@@ -341,14 +368,24 @@ export async function POST(req: NextRequest) {
             `📝 *التقييم:* ${description}\n\n` +
             (hasLocationAlready
               ? `📍 *تم ربط موقعك الجغرافي بالبلاغ تلقائيًا!* سنوافيك بالتحديثات أولًا بأول.`
-              : `📍 *الخطوة الأخيرة:* من فضلك أرسل الآن **الموقع الجغرافي (Location)** ليتم توجيه فريق الصيانة فورًا.`)
+              : `📍 *الخطوة الأخيرة:* من فضلك أرسل الآن **الموقع الجغرافي (Location)** ليتم توجيه فريق الصيانة فورًا.`),
+          bsuidSender
         );
+
+        if (!replyRes.ok && replyRes.error) {
+          await supabase
+            .from('hazards')
+            .update({
+              processing_error: [aiRes.error, replyRes.error].filter(Boolean).join(' | '),
+            })
+            .eq('id', reportId);
+        }
       }
 
       return NextResponse.json({ status: 'image_processed' }, { status: 200 });
     }
 
-    // 2. حالة استلام موقع جغرافي (Location)
+    // 2. حالة استلام موقع جغرافي (Location) — يبحث بكل معرفات المرسل (الرقم أو BSUID)
     if (msgType === 'location' && message.location) {
       const { latitude, longitude, name, address } = message.location;
       const locationName = name || address || null;
@@ -356,7 +393,7 @@ export async function POST(req: NextRequest) {
       const { data: recentHazard } = await supabase
         .from('hazards')
         .select('id')
-        .eq('sender', sender)
+        .in('sender', senderKeys.length > 0 ? senderKeys : [sender])
         .is('latitude', null)
         .order('created_at', { ascending: false })
         .limit(1)
@@ -375,12 +412,14 @@ export async function POST(req: NextRequest) {
         await sendWhatsAppReply(
           sender,
           `📍 تم ربط الموقع الجغرافي بالبلاغ رقم *#${recentHazard.id}* بنجاح!\n` +
-            `شكرًا لمساهمتك في تحسين الطرق، سنوافيك هنا فور بدء الصيانة وإغلاق البلاغ.`
+            `شكرًا لمساهمتك في تحسين الطرق، سنوافيك هنا فور بدء الصيانة وإغلاق البلاغ.`,
+          bsuidSender
         );
       } else {
         await sendWhatsAppReply(
           sender,
-          `📍 تم استلام موقعك الجغرافي.\nمن فضلك أرسل الآن **صورة واضحة للمشكلة** ليقوم النظام بتحليلها وتسجيل البلاغ.`
+          `📍 تم استلام موقعك الجغرافي.\nمن فضلك أرسل الآن **صورة واضحة للمشكلة** ليقوم النظام بتحليلها وتسجيل البلاغ.`,
+          bsuidSender
         );
       }
 
@@ -399,7 +438,8 @@ export async function POST(req: NextRequest) {
           `بإرسال البلاغ فإنك توافق على جمع واستخدام بياناتك وصور وموقع البلاغ لمعالجته وفقاً لسياسة الخصوصية وشروط الاستخدام:\n` +
           `• سياسة الخصوصية: ${LEGAL_CONFIG.portalUrl}/privacy\n` +
           `• شروط الاستخدام: ${LEGAL_CONFIG.portalUrl}/terms\n\n` +
-          `© 2026 Salka All Rights Reserved`
+          `© 2026 Salka All Rights Reserved`,
+        bsuidSender
       );
     }
 
