@@ -83,9 +83,18 @@ export async function POST(req: NextRequest) {
     const fallbackCategory = String(formData.get('category') || 'أخرى');
     const userDescription = String(formData.get('description') || '').trim();
     const sender = String(formData.get('sender') || 'بلاغ بوابة الويب').trim();
+    const consentAccepted = formData.get('consentAccepted') === 'true';
+    const consentAcceptedAt = String(formData.get('consentAcceptedAt') || new Date().toISOString());
     const latRaw = formData.get('latitude');
     const lngRaw = formData.get('longitude');
     const imageFile = formData.get('image') as File | null;
+
+    if (!consentAccepted) {
+      return NextResponse.json(
+        { error: 'يجب الموافقة على سياسة الخصوصية وشروط الاستخدام قبل الإرسال' },
+        { status: 400 }
+      );
+    }
 
     if (!userDescription && !imageFile) {
       return NextResponse.json({ error: 'يرجى إرفاق صورة أو وصف للبلاغ' }, { status: 400 });
@@ -140,6 +149,9 @@ export async function POST(req: NextRequest) {
         latitude: Number.isFinite(latitude) ? latitude : null,
         longitude: Number.isFinite(longitude) ? longitude : null,
         status: 'جديد',
+        consent_accepted: true,
+        consent_accepted_at: consentAcceptedAt,
+        policy_version: 'v1.0-2026',
       })
       .select('id')
       .single();
