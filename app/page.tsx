@@ -3,17 +3,26 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 
-// استبدل هذا الرقم برقم واتساب بيزنس الخاص بمنصة سالكة بصيغة دولية بدون +
-const SALKA_WHATSAPP_NUMBER = '201XXXXXXXXX';
+const SALKA_WHATSAPP_NUMBER = '201008229399';
+
+interface SubmissionResult {
+  id: number;
+  category: string;
+  severity: string;
+  description: string;
+  aiAnalyzed: boolean;
+}
 
 export default function CitizenPortalPage() {
   const [category, setCategory] = useState('حفرة في الطريق');
   const [description, setDescription] = useState('');
   const [phone, setPhone] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [locationCoords, setLocationCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [ticketResult, setTicketResult] = useState<string | null>(null);
+  const [ticketResult, setTicketResult] = useState<SubmissionResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const prefilledText = encodeURIComponent(
@@ -23,6 +32,20 @@ export default function CitizenPortalPage() {
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(
     whatsappDirectUrl
   )}`;
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null;
+    setImageFile(file);
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      setImagePreview(null);
+    }
+  };
 
   const handleGetLocation = () => {
     if (!navigator.geolocation) {
@@ -43,14 +66,14 @@ export default function CitizenPortalPage() {
         setErrorMsg('تعذر الوصول للموقع، يرجى تفعيل GPS في الهاتف والمحاولة مرة أخرى.');
         setLocating(false);
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
     );
   };
 
   const handleWebSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!description.trim()) {
-      setErrorMsg('يرجى كتابة وصف مختصر للمشكلة.');
+    if (!description.trim() && !imageFile) {
+      setErrorMsg('يرجى إرفاق صورة للمشكلة أو كتابة وصف مختصر.');
       return;
     }
 
@@ -59,24 +82,37 @@ export default function CitizenPortalPage() {
     setTicketResult(null);
 
     try {
+      const formData = new FormData();
+      formData.append('category', category);
+      formData.append('description', description.trim());
+      formData.append('sender', phone.trim() || 'بلاغ بوابة الويب');
+      if (locationCoords) {
+        formData.append('latitude', String(locationCoords.lat));
+        formData.append('longitude', String(locationCoords.lng));
+      }
+      if (imageFile) {
+        formData.append('image', imageFile);
+      }
+
       const res = await fetch('/api/public-report', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          category,
-          description: description.trim(),
-          sender: phone.trim() || 'بلاغ بوابة الويب',
-          latitude: locationCoords?.lat ?? null,
-          longitude: locationCoords?.lng ?? null,
-        }),
+        body: formData,
       });
 
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || 'حدث خطأ أثناء إرسال البلاغ.');
       } else {
-        setTicketResult(`تم تسجيل بلاغك بنجاح برقم مرجعي #${data.id} وإحالته لغرفة العمليات.`);
+        setTicketResult({
+          id: data.id,
+          category: data.category,
+          severity: data.severity,
+          description: data.description,
+          aiAnalyzed: Boolean(data.aiAnalyzed),
+        });
         setDescription('');
+        setImageFile(null);
+        setImagePreview(null);
       }
     } catch {
       setErrorMsg('تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.');
@@ -101,17 +137,17 @@ export default function CitizenPortalPage() {
         <section style={styles.hero}>
           <h1 style={styles.heroTitle}>شارك في جعل طرقنا أكثر أماناً</h1>
           <p style={styles.heroDesc}>
-            أبلغ عن الحفر، كسور المياه، أعمدة الإنارة التالفة، أو المخلفات خلال ثوانٍ عبر واتساب أو مباشرة من هنا.
+            أبلغ عن الحفر، كسور المياه، أعمدة الإنارة التالفة، أو المخلفات خلال ثوانٍ عبر واتساب أو برفع صورة مباشرة ليحللها الذكاء الاصطناعي.
           </p>
         </section>
 
         <div style={styles.grid}>
           {/* بطاقة التبليغ السريع عبر واتساب + كود QR */}
           <section style={styles.card}>
-            <div style={styles.cardBadgeGreen}>الطريقة الأسرع (بالذكاء الاصطناعي)</div>
+            <div style={styles.cardBadgeGreen}>الطريقة الأسرع عبر واتساب</div>
             <h2 style={styles.cardTitle}>📱 التبليغ الفوري عبر واتساب</h2>
             <p style={styles.cardText}>
-              امسح كود QR بكاميرا هاتفك أو اضغط على الزر أدناه لإرسال صورة المشكلة وموقعك الجغرافي مباشرة:
+              امسح كود QR بكاميرا هاتفك أو اضغط على الزر أدناه لإرسال صورة المشكلة وموقعك الجغرافي مباشرة إلى رقم سالكة ({SALKA_WHATSAPP_NUMBER}):
             </p>
 
             <div style={styles.qrWrapper}>
@@ -133,16 +169,47 @@ export default function CitizenPortalPage() {
             </a>
           </section>
 
-          {/* بطاقة التبليغ المباشر عبر الويب */}
+          {/* بطاقة التبليغ المباشر عبر الويب مع رفع الصورة وتحليل AI */}
           <section style={styles.card}>
-            <div style={styles.cardBadgeBlue}>بلاغ مباشر بدون تطبيقات</div>
-            <h2 style={styles.cardTitle}>🌐 تسجيل بلاغ إلكتروني</h2>
+            <div style={styles.cardBadgeBlue}>مدعوم بالتحليل الذكي للصور (AI)</div>
+            <h2 style={styles.cardTitle}>🌐 تسجيل بلاغ إلكتروني مصور</h2>
 
-            {ticketResult && <div style={styles.successBox}>✅ {ticketResult}</div>}
+            {ticketResult && (
+              <div style={styles.successBox}>
+                <div style={{ fontWeight: 700, marginBottom: '6px' }}>
+                  ✅ تم تسجيل بلاغك بنجاح برقم مرجعي #{ticketResult.id}
+                </div>
+                <div>🔍 <strong>التصنيف:</strong> {ticketResult.category}</div>
+                <div>⚠️ <strong>درجة الخطورة:</strong> {ticketResult.severity}</div>
+                <div>📝 <strong>التقييم الفني:</strong> {ticketResult.description}</div>
+              </div>
+            )}
+
             {errorMsg && <div style={styles.errorBox}>⚠️ {errorMsg}</div>}
 
             <form onSubmit={handleWebSubmit} style={styles.form}>
-              <label style={styles.label}>نوع المشكلة / الخطر</label>
+              <label style={styles.label}>📷 صورة المشكلة (تُحلل تلقائياً بالذكاء الاصطناعي)</label>
+              <label style={styles.uploadBox}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleImageChange}
+                  style={{ display: 'none' }}
+                />
+                {imagePreview ? (
+                  <div style={{ width: '100%', textAlign: 'center' }}>
+                    <img src={imagePreview} alt="معاينة البلاغ" style={styles.previewImg} />
+                    <span style={{ fontSize: '12px', color: '#38bdf8', display: 'block', marginTop: '6px' }}>
+                      اضغط لتغيير الصورة
+                    </span>
+                  </div>
+                ) : (
+                  <span>📸 اضغط لالتقاط صورة بالكاميرا أو اختيارها من الهاتف</span>
+                )}
+              </label>
+
+              <label style={styles.label}>نوع المشكلة المبدئي (في حال عدم رفع صورة)</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
@@ -157,21 +224,20 @@ export default function CitizenPortalPage() {
                 <option value="أخرى">أخرى</option>
               </select>
 
-              <label style={styles.label}>وصف الموقع والمشكلة</label>
+              <label style={styles.label}>وصف الموقع والمشكلة (اختياري مع الصورة)</label>
               <textarea
-                rows={3}
+                rows={2}
                 placeholder="مثال: حفرة عميقة أمام مدرسة... بجوار شارع..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 style={styles.textarea}
-                required
               />
 
               <label style={styles.label}>رقم الهاتف للمتابعة (اختياري)</label>
               <input
                 type="tel"
                 dir="ltr"
-                placeholder="201008229399"
+                placeholder="010XXXXXXXX"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 style={styles.input}
@@ -191,7 +257,7 @@ export default function CitizenPortalPage() {
               </button>
 
               <button type="submit" disabled={submitting} style={styles.submitBtn}>
-                {submitting ? 'جاري إرسال البلاغ...' : 'إرسال البلاغ لغرفة العمليات'}
+                {submitting ? '⏳ جاري رفع الصورة وتحليلها بالذكاء الاصطناعي...' : '🚀 إرسال وتحليل البلاغ'}
               </button>
             </form>
           </section>
@@ -265,7 +331,7 @@ const styles: Record<string, React.CSSProperties> = {
   heroDesc: {
     fontSize: '15px',
     color: '#94a3b8',
-    maxWidth: '620px',
+    maxWidth: '640px',
     margin: '0 auto',
     lineHeight: 1.6,
   },
@@ -354,6 +420,25 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 600,
     color: '#cbd5e1',
   },
+  uploadBox: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0f172a',
+    border: '2px dashed #38bdf8',
+    borderRadius: '10px',
+    padding: '14px',
+    color: '#e2e8f0',
+    fontSize: '13px',
+    fontWeight: 600,
+    cursor: 'pointer',
+    textAlign: 'center',
+  },
+  previewImg: {
+    maxHeight: '160px',
+    borderRadius: '8px',
+    objectFit: 'cover',
+  },
   input: {
     backgroundColor: '#0f172a',
     color: '#f8fafc',
@@ -397,9 +482,10 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: 'rgba(16, 185, 129, 0.15)',
     border: '1px solid #10b981',
     color: '#6ee7b7',
-    padding: '10px 12px',
+    padding: '12px',
     borderRadius: '8px',
     fontSize: '13px',
+    lineHeight: 1.6,
   },
   errorBox: {
     backgroundColor: 'rgba(239, 68, 68, 0.15)',
