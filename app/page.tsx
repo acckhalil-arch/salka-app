@@ -60,7 +60,7 @@ export default function CitizenPortalPage() {
         setLocating(false);
       },
       () => {
-        setErrorMsg('تعذر الوصول للموقع، يرجى تفعيل GPS في الهاتف والمحاولة مرة أخرى.');
+        setErrorMsg('تعذر الوصول للموقع، يرجى تفعيل GPS في الهاتف أو كتابة عنوان واضح للمكان.');
         setLocating(false);
       },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
@@ -75,6 +75,10 @@ export default function CitizenPortalPage() {
     }
     if (!description.trim() && !imageFile) {
       setErrorMsg('يرجى إرفاق صورة للمشكلة أو كتابة وصف مختصر.');
+      return;
+    }
+    if (!locationCoords && description.trim().length < 5) {
+      setErrorMsg('يرجى إرفاق موقعك الجغرافي (GPS) أو كتابة عنوان واضح للمكان ليتمكن فريق الصيانة من الوصول إليه.');
       return;
     }
 
@@ -245,7 +249,9 @@ export default function CitizenPortalPage() {
                 <option value="أخرى">أخرى</option>
               </select>
 
-              <label style={styles.label}>وصف الموقع والمشكلة (اختياري مع الصورة)</label>
+              <label style={styles.label}>
+                وصف الموقع والمشكلة {locationCoords ? '(اختياري بعد تحديد GPS)' : '(مطلوب إذا لم يُرفق GPS)'}
+              </label>
               <textarea
                 rows={2}
                 placeholder="مثال: حفرة عميقة أمام مدرسة... بجوار شارع..."
