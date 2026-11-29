@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { LEGAL_CONFIG } from '../../../lib/legalConfig';
 
 export const dynamic = 'force-dynamic';
 
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
         status: 'جديد',
         consent_accepted: true,
         consent_accepted_at: consentAcceptedAt,
-        policy_version: 'v1.0-2026',
+        policy_version: LEGAL_CONFIG.policyVersion,
       })
       .select('id')
       .single();
