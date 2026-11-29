@@ -2,8 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-
-const SALKA_WHATSAPP_NUMBER = '201008229399';
+import SalkaQrCode from '../components/SalkaQrCode';
+import { LEGAL_CONFIG } from '../lib/legalConfig';
 
 interface SubmissionResult {
   id: number;
@@ -26,12 +26,8 @@ export default function CitizenPortalPage() {
   const [ticketResult, setTicketResult] = useState<SubmissionResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const prefilledText = encodeURIComponent(
-    'مرحباً سالكة، أريد الإبلاغ عن عطل أو خطر في الطريق'
-  );
-  const whatsappDirectUrl = `https://wa.me/${SALKA_WHATSAPP_NUMBER}?text=${prefilledText}`;
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(
-    whatsappDirectUrl
+  const whatsappDirectUrl = `https://wa.me/${LEGAL_CONFIG.whatsappNumber}?text=${encodeURIComponent(
+    'مرحباً سالكة، أريد الإبلاغ عن خطر في الطريق'
   )}`;
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -130,13 +126,25 @@ export default function CitizenPortalPage() {
 
   return (
     <div dir="rtl" style={styles.page}>
+      <style>{`
+        @media (max-width: 560px) {
+          .salka-brand-sub { display: none !important; }
+          .salka-staff-text { display: none !important; }
+        }
+      `}</style>
+
       <header style={styles.topBar}>
         <div style={styles.brand}>
           <span style={styles.brandBadge}>منصة سالكة الذكية 🛣️</span>
-          <span style={styles.brandSub}>بوابة بلاغات المواطنين وتحسين الطرق</span>
+          <span className="salka-brand-sub" style={styles.brandSub}>
+            بوابة بلاغات المواطنين وتحسين الطرق
+          </span>
         </div>
-        <Link href="/login" style={styles.staffLink}>
-          🔐 دخول غرفة العمليات
+        <Link href="/login" style={styles.staffLink} title="دخول غرفة العمليات">
+          <span>🔐</span>
+          <span className="salka-staff-text" style={{ marginInlineStart: '6px' }}>
+            غرفة العمليات
+          </span>
         </Link>
       </header>
 
@@ -149,19 +157,19 @@ export default function CitizenPortalPage() {
         </section>
 
         <div style={styles.grid}>
-          {/* بطاقة التبليغ السريع عبر واتساب + كود QR */}
+          {/* بطاقة التبليغ السريع عبر واتساب + كود QR المحلي الفوري */}
           <section style={styles.card}>
             <div style={styles.cardBadgeGreen}>الطريقة الأسرع عبر واتساب</div>
             <h2 style={styles.cardTitle}>📱 التبليغ الفوري عبر واتساب</h2>
             <p style={styles.cardText}>
-              امسح كود QR بكاميرا هاتفك أو اضغط على الزر أدناه لإرسال صورة المشكلة وموقعك الجغرافي مباشرة إلى رقم سالكة ({SALKA_WHATSAPP_NUMBER}):
+              امسح كود QR بكاميرا هاتفك أو اضغط على الزر أدناه لإرسال صورة المشكلة وموقعك الجغرافي مباشرة إلى رقم سالكة ({LEGAL_CONFIG.whatsappNumber}):
             </p>
 
             <div style={styles.qrWrapper}>
-              <img
-                src={qrImageUrl}
-                alt="QR Code للتبليغ عبر واتساب سالكة"
-                style={styles.qrImage}
+              <SalkaQrCode
+                value={whatsappDirectUrl}
+                size={200}
+                alt={`كود QR للتبليغ الفوري عبر واتساب سالكة ${LEGAL_CONFIG.whatsappNumber}`}
               />
               <span style={styles.qrCaption}>امسح الكود لفتح محادثة سالكة فوراً</span>
             </div>
@@ -317,8 +325,16 @@ export default function CitizenPortalPage() {
               شروط الاستخدام (Terms of Use)
             </Link>
           </div>
+          <div style={styles.contactRow}>
+            للتواصل وحماية البيانات:{' '}
+            <a href={`mailto:${LEGAL_CONFIG.contactEmail}`} style={styles.footerLink}>
+              {LEGAL_CONFIG.contactEmail}
+            </a>{' '}
+            — الإسكندرية
+          </div>
           <div style={styles.copyright}>
-            © 2026 Salka All Rights Reserved | جميع الحقوق محفوظة لمنصة سالكة
+            <div>© 2026 Salka All Rights Reserved</div>
+            <div>جميع الحقوق محفوظة لمنصة سالكة</div>
           </div>
         </footer>
       </main>
@@ -337,58 +353,60 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '12px',
-    padding: '16px 24px',
+    gap: '10px',
+    padding: '12px 18px',
     backgroundColor: '#1e293b',
     borderBottom: '1px solid #334155',
   },
   brand: {
     display: 'flex',
     alignItems: 'center',
-    gap: '12px',
-    flexWrap: 'wrap',
+    gap: '10px',
   },
   brandBadge: {
     backgroundColor: 'rgba(16, 185, 129, 0.15)',
     color: '#34d399',
     border: '1px solid #10b981',
-    padding: '4px 12px',
+    padding: '4px 11px',
     borderRadius: '999px',
     fontWeight: 700,
-    fontSize: '14px',
+    fontSize: '13.5px',
+    whiteSpace: 'nowrap',
   },
   brandSub: {
     fontSize: '13px',
     color: '#94a3b8',
   },
   staffLink: {
+    display: 'inline-flex',
+    alignItems: 'center',
     backgroundColor: '#0f172a',
     color: '#cbd5e1',
     border: '1px solid #475569',
-    padding: '8px 14px',
+    padding: '6px 11px',
     borderRadius: '8px',
     textDecoration: 'none',
-    fontSize: '13px',
+    fontSize: '12.5px',
     fontWeight: 600,
+    whiteSpace: 'nowrap',
   },
   container: {
     maxWidth: '1040px',
     margin: '0 auto',
-    padding: '32px 20px',
+    padding: '28px 18px',
   },
   hero: {
     textAlign: 'center',
-    marginBottom: '32px',
+    marginBottom: '28px',
   },
   heroTitle: {
-    fontSize: '28px',
+    fontSize: '26px',
     fontWeight: 800,
     margin: '0 0 10px 0',
     color: '#f8fafc',
   },
   heroDesc: {
-    fontSize: '15px',
+    fontSize: '14.5px',
     color: '#94a3b8',
     maxWidth: '640px',
     margin: '0 auto',
@@ -396,14 +414,14 @@ const styles: Record<string, React.CSSProperties> = {
   },
   grid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
-    gap: '24px',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+    gap: '22px',
   },
   card: {
     backgroundColor: '#1e293b',
     border: '1px solid #334155',
     borderRadius: '16px',
-    padding: '24px',
+    padding: '22px',
     display: 'flex',
     flexDirection: 'column',
     gap: '14px',
@@ -427,7 +445,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 700,
   },
   cardTitle: {
-    fontSize: '20px',
+    fontSize: '19px',
     fontWeight: 700,
     margin: 0,
   },
@@ -439,18 +457,15 @@ const styles: Record<string, React.CSSProperties> = {
   },
   qrWrapper: {
     backgroundColor: '#ffffff',
-    padding: '16px',
+    padding: '14px',
     borderRadius: '12px',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
     gap: '8px',
     margin: '4px auto',
-  },
-  qrImage: {
-    width: '200px',
-    height: '200px',
-    display: 'block',
+    minWidth: '228px',
+    minHeight: '248px',
   },
   qrCaption: {
     color: '#0f172a',
@@ -614,8 +629,15 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '13px',
     fontWeight: 600,
   },
+  contactRow: {
+    fontSize: '12.5px',
+    color: '#cbd5e1',
+  },
   copyright: {
     fontSize: '12.5px',
     color: '#94a3b8',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '3px',
   },
 };
