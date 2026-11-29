@@ -1,5 +1,7 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { LEGAL_CONFIG } from '../../../../lib/legalConfig';
 
 const supabaseUrl = (
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -275,7 +277,7 @@ export async function POST(req: NextRequest) {
           status: 'جديد',
           consent_accepted: true,
           consent_accepted_at: new Date().toISOString(),
-          policy_version: 'v1.0-2026',
+          policy_version: LEGAL_CONFIG.policyVersion,
         })
         .select('id')
         .single();
@@ -395,8 +397,8 @@ export async function POST(req: NextRequest) {
           `2️⃣ أرسل *الموقع الجغرافي (Location)*.\n\n` +
           `⚖️ *إشعار الموافقة والخصوصية:*\n` +
           `بإرسال البلاغ فإنك توافق على جمع واستخدام بياناتك وصور وموقع البلاغ لمعالجته وفقاً لسياسة الخصوصية وشروط الاستخدام:\n` +
-          `• سياسة الخصوصية: https://salka-app-seven.vercel.app/privacy\n` +
-          `• شروط الاستخدام: https://salka-app-seven.vercel.app/terms\n\n` +
+          `• سياسة الخصوصية: ${LEGAL_CONFIG.portalUrl}/privacy\n` +
+          `• شروط الاستخدام: ${LEGAL_CONFIG.portalUrl}/terms\n\n` +
           `© 2026 Salka All Rights Reserved`
       );
     }
