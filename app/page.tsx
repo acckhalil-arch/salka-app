@@ -1,5 +1,412 @@
-import { redirect } from 'next/navigation';
+'use client';
 
-export default function HomePage() {
-  redirect('/dashboard');
+import React, { useState } from 'react';
+import Link from 'next/link';
+
+// استبدل هذا الرقم برقم واتساب بيزنس الخاص بمنصة سالكة بصيغة دولية بدون +
+const SALKA_WHATSAPP_NUMBER = '201XXXXXXXXX';
+
+export default function CitizenPortalPage() {
+  const [category, setCategory] = useState('حفرة في الطريق');
+  const [description, setDescription] = useState('');
+  const [phone, setPhone] = useState('');
+  const [locationCoords, setLocationCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [ticketResult, setTicketResult] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const prefilledText = encodeURIComponent(
+    'مرحباً سالكة، أريد الإبلاغ عن عطل أو خطر في الطريق'
+  );
+  const whatsappDirectUrl = `https://wa.me/${SALKA_WHATSAPP_NUMBER}?text=${prefilledText}`;
+  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(
+    whatsappDirectUrl
+  )}`;
+
+  const handleGetLocation = () => {
+    if (!navigator.geolocation) {
+      setErrorMsg('المتصفح لا يدعم تحديد الموقع الجغرافي.');
+      return;
+    }
+    setLocating(true);
+    setErrorMsg(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocationCoords({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+        setLocating(false);
+      },
+      () => {
+        setErrorMsg('تعذر الوصول للموقع، يرجى تفعيل GPS في الهاتف والمحاولة مرة أخرى.');
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const handleWebSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!description.trim()) {
+      setErrorMsg('يرجى كتابة وصف مختصر للمشكلة.');
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMsg(null);
+    setTicketResult(null);
+
+    try {
+      const res = await fetch('/api/public-report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category,
+          description: description.trim(),
+          sender: phone.trim() || 'بلاغ بوابة الويب',
+          latitude: locationCoords?.lat ?? null,
+          longitude: locationCoords?.lng ?? null,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'حدث خطأ أثناء إرسال البلاغ.');
+      } else {
+        setTicketResult(`تم تسجيل بلاغك بنجاح برقم مرجعي #${data.id} وإحالته لغرفة العمليات.`);
+        setDescription('');
+      }
+    } catch {
+      setErrorMsg('تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div dir="rtl" style={styles.page}>
+      <header style={styles.topBar}>
+        <div style={styles.brand}>
+          <span style={styles.brandBadge}>منصة سالكة الذكية 🛣️</span>
+          <span style={styles.brandSub}>بوابة بلاغات المواطنين وتحسين الطرق</span>
+        </div>
+        <Link href="/login" style={styles.staffLink}>
+          🔐 دخول غرفة العمليات
+        </Link>
+      </header>
+
+      <main style={styles.container}>
+        <section style={styles.hero}>
+          <h1 style={styles.heroTitle}>شارك في جعل طرقنا أكثر أماناً</h1>
+          <p style={styles.heroDesc}>
+            أبلغ عن الحفر، كسور المياه، أعمدة الإنارة التالفة، أو المخلفات خلال ثوانٍ عبر واتساب أو مباشرة من هنا.
+          </p>
+        </section>
+
+        <div style={styles.grid}>
+          {/* بطاقة التبليغ السريع عبر واتساب + كود QR */}
+          <section style={styles.card}>
+            <div style={styles.cardBadgeGreen}>الطريقة الأسرع (بالذكاء الاصطناعي)</div>
+            <h2 style={styles.cardTitle}>📱 التبليغ الفوري عبر واتساب</h2>
+            <p style={styles.cardText}>
+              امسح كود QR بكاميرا هاتفك أو اضغط على الزر أدناه لإرسال صورة المشكلة وموقعك الجغرافي مباشرة:
+            </p>
+
+            <div style={styles.qrWrapper}>
+              <img
+                src={qrImageUrl}
+                alt="QR Code للتبليغ عبر واتساب سالكة"
+                style={styles.qrImage}
+              />
+              <span style={styles.qrCaption}>امسح الكود لفتح محادثة سالكة فوراً</span>
+            </div>
+
+            <a
+              href={whatsappDirectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={styles.whatsappBtn}
+            >
+              💬 افتح واتساب وأرسل البلاغ الآن
+            </a>
+          </section>
+
+          {/* بطاقة التبليغ المباشر عبر الويب */}
+          <section style={styles.card}>
+            <div style={styles.cardBadgeBlue}>بلاغ مباشر بدون تطبيقات</div>
+            <h2 style={styles.cardTitle}>🌐 تسجيل بلاغ إلكتروني</h2>
+
+            {ticketResult && <div style={styles.successBox}>✅ {ticketResult}</div>}
+            {errorMsg && <div style={styles.errorBox}>⚠️ {errorMsg}</div>}
+
+            <form onSubmit={handleWebSubmit} style={styles.form}>
+              <label style={styles.label}>نوع المشكلة / الخطر</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                style={styles.input}
+              >
+                <option value="حفرة في الطريق">حفرة في الطريق</option>
+                <option value="كسر ماسورة مياه">كسر ماسورة مياه</option>
+                <option value="عمود إنارة تالف">عمود إنارة تالف</option>
+                <option value="تراكم مخلفات">تراكم مخلفات</option>
+                <option value="أسلاك كهرباء مكشوفة">أسلاك كهرباء مكشوفة</option>
+                <option value="هبوط أرضي">هبوط أرضي</option>
+                <option value="أخرى">أخرى</option>
+              </select>
+
+              <label style={styles.label}>وصف الموقع والمشكلة</label>
+              <textarea
+                rows={3}
+                placeholder="مثال: حفرة عميقة أمام مدرسة... بجوار شارع..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                style={styles.textarea}
+                required
+              />
+
+              <label style={styles.label}>رقم الهاتف للمتابعة (اختياري)</label>
+              <input
+                type="tel"
+                dir="ltr"
+                placeholder="201008229399"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                style={styles.input}
+              />
+
+              <button
+                type="button"
+                onClick={handleGetLocation}
+                disabled={locating}
+                style={styles.gpsBtn}
+              >
+                {locating
+                  ? '⏳ جاري تحديد إحداثيات GPS...'
+                  : locationCoords
+                  ? `📍 تم التقاط الموقع (${locationCoords.lat.toFixed(4)}, ${locationCoords.lng.toFixed(4)})`
+                  : '📍 إرفاق موقعي الجغرافي الحالي (GPS)'}
+              </button>
+
+              <button type="submit" disabled={submitting} style={styles.submitBtn}>
+                {submitting ? 'جاري إرسال البلاغ...' : 'إرسال البلاغ لغرفة العمليات'}
+              </button>
+            </form>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
 }
+
+const styles: Record<string, React.CSSProperties> = {
+  page: {
+    minHeight: '100vh',
+    backgroundColor: '#0f172a',
+    color: '#f8fafc',
+    fontFamily: 'system-ui, -apple-system, sans-serif',
+  },
+  topBar: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '12px',
+    padding: '16px 24px',
+    backgroundColor: '#1e293b',
+    borderBottom: '1px solid #334155',
+  },
+  brand: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    flexWrap: 'wrap',
+  },
+  brandBadge: {
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    color: '#34d399',
+    border: '1px solid #10b981',
+    padding: '4px 12px',
+    borderRadius: '999px',
+    fontWeight: 700,
+    fontSize: '14px',
+  },
+  brandSub: {
+    fontSize: '13px',
+    color: '#94a3b8',
+  },
+  staffLink: {
+    backgroundColor: '#0f172a',
+    color: '#cbd5e1',
+    border: '1px solid #475569',
+    padding: '8px 14px',
+    borderRadius: '8px',
+    textDecoration: 'none',
+    fontSize: '13px',
+    fontWeight: 600,
+  },
+  container: {
+    maxWidth: '1040px',
+    margin: '0 auto',
+    padding: '32px 20px',
+  },
+  hero: {
+    textAlign: 'center',
+    marginBottom: '32px',
+  },
+  heroTitle: {
+    fontSize: '28px',
+    fontWeight: 800,
+    margin: '0 0 10px 0',
+    color: '#f8fafc',
+  },
+  heroDesc: {
+    fontSize: '15px',
+    color: '#94a3b8',
+    maxWidth: '620px',
+    margin: '0 auto',
+    lineHeight: 1.6,
+  },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+    gap: '24px',
+  },
+  card: {
+    backgroundColor: '#1e293b',
+    border: '1px solid #334155',
+    borderRadius: '16px',
+    padding: '24px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '14px',
+  },
+  cardBadgeGreen: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+    color: '#4ade80',
+    padding: '4px 10px',
+    borderRadius: '6px',
+    fontSize: '12px',
+    fontWeight: 700,
+  },
+  cardBadgeBlue: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+    color: '#38bdf8',
+    padding: '4px 10px',
+    borderRadius: '6px',
+    fontSize: '12px',
+    fontWeight: 700,
+  },
+  cardTitle: {
+    fontSize: '20px',
+    fontWeight: 700,
+    margin: 0,
+  },
+  cardText: {
+    fontSize: '14px',
+    color: '#cbd5e1',
+    lineHeight: 1.6,
+    margin: 0,
+  },
+  qrWrapper: {
+    backgroundColor: '#ffffff',
+    padding: '16px',
+    borderRadius: '12px',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '8px',
+    margin: '8px auto',
+  },
+  qrImage: {
+    width: '200px',
+    height: '200px',
+    display: 'block',
+  },
+  qrCaption: {
+    color: '#0f172a',
+    fontSize: '12px',
+    fontWeight: 700,
+  },
+  whatsappBtn: {
+    display: 'block',
+    textAlign: 'center',
+    backgroundColor: '#16a34a',
+    color: '#ffffff',
+    textDecoration: 'none',
+    padding: '14px',
+    borderRadius: '10px',
+    fontWeight: 700,
+    fontSize: '15px',
+    marginTop: 'auto',
+  },
+  form: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+  },
+  label: {
+    fontSize: '13px',
+    fontWeight: 600,
+    color: '#cbd5e1',
+  },
+  input: {
+    backgroundColor: '#0f172a',
+    color: '#f8fafc',
+    border: '1px solid #334155',
+    borderRadius: '8px',
+    padding: '10px 12px',
+    fontSize: '14px',
+  },
+  textarea: {
+    backgroundColor: '#0f172a',
+    color: '#f8fafc',
+    border: '1px solid #334155',
+    borderRadius: '8px',
+    padding: '10px 12px',
+    fontSize: '14px',
+    resize: 'vertical',
+  },
+  gpsBtn: {
+    backgroundColor: '#0f172a',
+    color: '#38bdf8',
+    border: '1px solid #0284c7',
+    borderRadius: '8px',
+    padding: '10px',
+    fontSize: '13px',
+    fontWeight: 600,
+    cursor: 'pointer',
+    marginTop: '4px',
+  },
+  submitBtn: {
+    backgroundColor: '#0284c7',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '10px',
+    padding: '13px',
+    fontSize: '15px',
+    fontWeight: 700,
+    cursor: 'pointer',
+    marginTop: '6px',
+  },
+  successBox: {
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    border: '1px solid #10b981',
+    color: '#6ee7b7',
+    padding: '10px 12px',
+    borderRadius: '8px',
+    fontSize: '13px',
+  },
+  errorBox: {
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    border: '1px solid #ef4444',
+    color: '#fca5a5',
+    padding: '10px 12px',
+    borderRadius: '8px',
+    fontSize: '13px',
+  },
+};
