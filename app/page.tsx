@@ -20,6 +20,7 @@ export default function CitizenPortalPage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [locationCoords, setLocationCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [ticketResult, setTicketResult] = useState<SubmissionResult | null>(null);
@@ -72,6 +73,10 @@ export default function CitizenPortalPage() {
 
   const handleWebSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!consentAccepted) {
+      setErrorMsg('يرجى الموافقة على سياسة الخصوصية وشروط الاستخدام قبل إرسال البلاغ.');
+      return;
+    }
     if (!description.trim() && !imageFile) {
       setErrorMsg('يرجى إرفاق صورة للمشكلة أو كتابة وصف مختصر.');
       return;
@@ -86,6 +91,8 @@ export default function CitizenPortalPage() {
       formData.append('category', category);
       formData.append('description', description.trim());
       formData.append('sender', phone.trim() || 'بلاغ بوابة الويب');
+      formData.append('consentAccepted', 'true');
+      formData.append('consentAcceptedAt', new Date().toISOString());
       if (locationCoords) {
         formData.append('latitude', String(locationCoords.lat));
         formData.append('longitude', String(locationCoords.lng));
@@ -158,6 +165,12 @@ export default function CitizenPortalPage() {
               />
               <span style={styles.qrCaption}>امسح الكود لفتح محادثة سالكة فوراً</span>
             </div>
+
+            <p style={styles.waConsentNote}>
+              ⚖️ بإرسال البلاغ عبر واتساب فإنك توافق على معالجة بياناتك وفقاً لـ{' '}
+              <Link href="/privacy" style={styles.inlineLink}>سياسة الخصوصية</Link> و
+              <Link href="/terms" style={styles.inlineLink}>شروط الاستخدام</Link>.
+            </p>
 
             <a
               href={whatsappDirectUrl}
@@ -256,12 +269,58 @@ export default function CitizenPortalPage() {
                   : '📍 إرفاق موقعي الجغرافي الحالي (GPS)'}
               </button>
 
-              <button type="submit" disabled={submitting} style={styles.submitBtn}>
+              {/* مربع الموافقة القانونية الإلزامي */}
+              <label style={styles.consentBox}>
+                <input
+                  type="checkbox"
+                  checked={consentAccepted}
+                  onChange={(e) => setConsentAccepted(e.target.checked)}
+                  style={styles.checkbox}
+                  required
+                />
+                <span style={styles.consentText}>
+                  أوافق على جمع ومعالجة بياناتي الشخصية وموقع وصور البلاغ وفقاً لـ{' '}
+                  <Link href="/privacy" style={styles.inlineLink}>
+                    سياسة الخصوصية
+                  </Link>{' '}
+                  و
+                  <Link href="/terms" style={styles.inlineLink}>
+                    شروط الاستخدام
+                  </Link>{' '}
+                  الخاصة بمنصة سالكة، وأتعهد بأن الصور تخص البلاغ ولا تنتهك خصوصية الآخرين.
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={submitting || !consentAccepted}
+                style={{
+                  ...styles.submitBtn,
+                  opacity: submitting || !consentAccepted ? 0.55 : 1,
+                  cursor: submitting || !consentAccepted ? 'not-allowed' : 'pointer',
+                }}
+              >
                 {submitting ? '⏳ جاري رفع الصورة وتحليلها بالذكاء الاصطناعي...' : '🚀 إرسال وتحليل البلاغ'}
               </button>
             </form>
           </section>
         </div>
+
+        {/* التذييل القانوني وحقوق الملكية الفكرية */}
+        <footer style={styles.footer}>
+          <div style={styles.footerLinks}>
+            <Link href="/privacy" style={styles.footerLink}>
+              سياسة الخصوصية (Privacy Policy)
+            </Link>
+            <span style={{ color: '#475569' }}>•</span>
+            <Link href="/terms" style={styles.footerLink}>
+              شروط الاستخدام (Terms of Use)
+            </Link>
+          </div>
+          <div style={styles.copyright}>
+            © 2026 Salka All Rights Reserved | جميع الحقوق محفوظة لمنصة سالكة
+          </div>
+        </footer>
       </main>
     </div>
   );
@@ -386,7 +445,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: 'column',
     alignItems: 'center',
     gap: '8px',
-    margin: '8px auto',
+    margin: '4px auto',
   },
   qrImage: {
     width: '200px',
@@ -397,6 +456,16 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#0f172a',
     fontSize: '12px',
     fontWeight: 700,
+  },
+  waConsentNote: {
+    fontSize: '12px',
+    color: '#94a3b8',
+    lineHeight: 1.6,
+    margin: 0,
+    backgroundColor: '#0f172a',
+    padding: '10px 12px',
+    borderRadius: '8px',
+    border: '1px solid #334155',
   },
   whatsappBtn: {
     display: 'block',
@@ -467,6 +536,35 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     marginTop: '4px',
   },
+  consentBox: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '10px',
+    backgroundColor: '#0f172a',
+    border: '1px solid #334155',
+    borderRadius: '8px',
+    padding: '10px 12px',
+    marginTop: '4px',
+    cursor: 'pointer',
+  },
+  checkbox: {
+    marginTop: '3px',
+    width: '17px',
+    height: '17px',
+    accentColor: '#10b981',
+    cursor: 'pointer',
+    flexShrink: 0,
+  },
+  consentText: {
+    fontSize: '12.5px',
+    color: '#cbd5e1',
+    lineHeight: 1.6,
+  },
+  inlineLink: {
+    color: '#38bdf8',
+    textDecoration: 'underline',
+    fontWeight: 600,
+  },
   submitBtn: {
     backgroundColor: '#0284c7',
     color: '#ffffff',
@@ -475,7 +573,6 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '13px',
     fontSize: '15px',
     fontWeight: 700,
-    cursor: 'pointer',
     marginTop: '6px',
   },
   successBox: {
@@ -494,5 +591,31 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '10px 12px',
     borderRadius: '8px',
     fontSize: '13px',
+  },
+  footer: {
+    marginTop: '40px',
+    paddingTop: '20px',
+    borderTop: '1px solid #334155',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+  },
+  footerLinks: {
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: '12px',
+    flexWrap: 'wrap',
+  },
+  footerLink: {
+    color: '#38bdf8',
+    textDecoration: 'none',
+    fontSize: '13px',
+    fontWeight: 600,
+  },
+  copyright: {
+    fontSize: '12.5px',
+    color: '#94a3b8',
   },
 };
